@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Connection Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        button { padding: 10px 20px; margin: 10px; cursor: pointer; }
+        .success { color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <h1>Backend Connection Test</h1>
+    
+    <button onclick="testDirect()">Test Direct Connection</button>
+    <button onclick="testWithCORS()">Test With CORS Headers</button>
+    <button onclick="testAPI()">Test API Service</button>
+    
+    <div id="result"></div>
+
+    <script>
+        function log(message, isError = false) {
+            const resultDiv = document.getElementById('result');
+            const className = isError ? 'error' : 'success';
+            resultDiv.innerHTML += `<p class="${className}">${message}</p>`;
+        }
+
+        async function testDirect() {
+            log('Testing direct connection...');
+            try {
+                const response = await fetch('http://localhost:8000/api/health');
+                const data = await response.json();
+                log(`✅ Direct test success: ${JSON.stringify(data)}`);
+            } catch (error) {
+                log(`❌ Direct test failed: ${error.message}`, true);
+            }
+        }
+
+        async function testWithCORS() {
+            log('Testing with CORS headers...');
+            try {
+                const response = await fetch('http://localhost:8000/api/health', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    mode: 'cors'
+                });
+                const data = await response.json();
+                log(`✅ CORS test success: ${JSON.stringify(data)}`);
+            } catch (error) {
+                log(`❌ CORS test failed: ${error.message}`, true);
+            }
+        }
+
+        async function testAPI() {
+            log('Testing API service...');
+            try {
+                // Simulate the API service call
+                const response = await fetch('http://localhost:8000/api/health', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                log(`✅ API test success: ${JSON.stringify(data)}`);
+            } catch (error) {
+                log(`❌ API test failed: ${error.message}`, true);
+            }
+        }
+    </script>
+</body>
+</html>
+
+
+

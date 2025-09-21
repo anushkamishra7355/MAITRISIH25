@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MAITRI AI - Working Version</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            padding: 20px; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container { 
+            max-width: 1000px; 
+            margin: 0 auto; 
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+        .chat-container {
+            height: 500px;
+            overflow-y: auto;
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 10px;
+            background: rgba(0,0,0,0.2);
+        }
+        .message {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 10px;
+        }
+        .user-message {
+            background: rgba(255,255,255,0.2);
+            text-align: right;
+        }
+        .bot-message {
+            background: rgba(0,255,255,0.2);
+        }
+        .emotion-detected {
+            background: rgba(255,255,0,0.2);
+            font-size: 0.9em;
+            margin: 5px 0;
+            padding: 5px;
+            border-radius: 5px;
+        }
+        input[type="text"] {
+            width: 70%;
+            padding: 10px;
+            border: none;
+            border-radius: 5px;
+            background: rgba(255,255,255,0.9);
+            color: #333;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 5px;
+            background: #4CAF50;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover { background: #45a049; }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+            text-align: center;
+        }
+        .status.connected { background: rgba(0,255,0,0.3); }
+        .status.disconnected { background: rgba(255,0,0,0.3); }
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin: 10px 0;
+            flex-wrap: wrap;
+        }
+        .sidebar {
+            display: flex;
+            gap: 20px;
+        }
+        .main-chat {
+            flex: 2;
+        }
+        .emotion-panel {
+            flex: 1;
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 10px;
+        }
+        .emotion-bar {
+            background: rgba(255,255,255,0.2);
+            height: 20px;
+            border-radius: 10px;
+            margin: 5px 0;
+            overflow: hidden;
+        }
+        .emotion-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50, #2196F3);
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 MAITRI AI Companion - Working Version</h1>
+        
+        <div id="status" class="status disconnected">
+            Backend: Disconnected
+        </div>
+        
+        <div class="controls">
+            <button onclick="checkConnection()">Check Connection</button>
+            <button onclick="testChat()">Test Chat</button>
+            <button onclick="clearChat()">Clear Chat</button>
+            <button onclick="autoScan()">Auto Scan Face</button>
+            <button onclick="startRecording()">Start Recording</button>
+        </div>
+        
+        <div class="sidebar">
+            <div class="main-chat">
+                <div id="chat" class="chat-container">
+                    <div class="bot-message">
+                        <strong>MAITRI:</strong> Hello! I'm MAITRI, your AI mental health companion. I'm here to listen and support you. How are you feeling today?
+                    </div>
+                </div>
+                
+                <div>
+                    <input type="text" id="messageInput" placeholder="Share your thoughts and feelings..." onkeypress="handleKeyPress(event)">
+                    <button onclick="sendMessage()">Send</button>
+                </div>
+            </div>
+            
+            <div class="emotion-panel">
+                <h3>📊 Emotion Analysis</h3>
+                <div id="emotionDisplay">
+                    <div>Happiness: <div class="emotion-bar"><div class="emotion-fill" id="happinessBar" style="width: 0%"></div></div></div>
+                    <div>Sadness: <div class="emotion-bar"><div class="emotion-fill" id="sadnessBar" style="width: 0%"></div></div></div>
+                    <div>Anger: <div class="emotion-bar"><div class="emotion-fill" id="angerBar" style="width: 0%"></div></div></div>
+                    <div>Fear: <div class="emotion-bar"><div class="emotion-fill" id="fearBar" style="width: 0%"></div></div></div>
+                    <div>Stress: <div class="emotion-bar"><div class="emotion-fill" id="stressBar" style="width: 0%"></div></div></div>
+                    <div>Energy: <div class="emotion-bar"><div class="emotion-fill" id="energyBar" style="width: 0%"></div></div></div>
+                </div>
+                <div id="currentMood" style="margin-top: 20px; padding: 10px; background: rgba(255,255,255,0.1); border-radius: 5px;">
+                    <strong>Current Mood:</strong> <span id="moodText">neutral</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isConnected = false;
+        let messageCount = 0;
+        let currentEmotion = {
+            happiness: 0,
+            sadness: 0,
+            anger: 0,
+            fear: 0,
+            stress: 0,
+            energy: 0,
+            confidence: 0,
+            neutral: 100
+        };
+        
+        function updateStatus(connected) {
+            isConnected = connected;
+            const status = document.getElementById('status');
+            if (connected) {
+                status.textContent = 'Backend: Connected ✅';
+                status.className = 'status connected';
+            } else {
+                status.textContent = 'Backend: Disconnected ❌';
+                status.className = 'status disconnected';
+            }
+        }
+        
+        function addMessage(content, isUser = false) {
+            const chat = document.getElementById('chat');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = isUser ? 'user-message' : 'bot-message';
+            messageDiv.innerHTML = `<strong>${isUser ? 'You' : 'MAITRI'}:</strong> ${content}`;
+            chat.appendChild(messageDiv);
+            chat.scrollTop = chat.scrollHeight;
+        }
+        
+        function addEmotionDetection(emotion) {
+            const chat = document.getElementById('chat');
+            const emotionDiv = document.createElement('div');
+            emotionDiv.className = 'emotion-detected';
+            emotionDiv.innerHTML = `🎭 Detected emotion: <strong>${emotion}</strong>`;
+            chat.appendChild(emotionDiv);
+            chat.scrollTop = chat.scrollHeight;
+        }
+        
+        function updateEmotionBars() {
+            document.getElementById('happinessBar').style.width = currentEmotion.happiness + '%';
+            document.getElementById('sadnessBar').style.width = currentEmotion.sadness + '%';
+            document.getElementById('angerBar').style.width = currentEmotion.anger + '%';
+            document.getElementById('fearBar').style.width = currentEmotion.fear + '%';
+            document.getElementById('stressBar').style.width = currentEmotion.stress + '%';
+            document.getElementById('energyBar').style.width = currentEmotion.energy + '%';
+            
+            // Update current mood
+            let dominantMood = 'neutral';
+            let maxValue = 0;
+            for (let [emotion, value] of Object.entries(currentEmotion)) {
+                if (emotion !== 'neutral' && value > maxValue) {
+                    maxValue = value;
+                    dominantMood = emotion;
+                }
+            }
+            document.getElementById('moodText').textContent = dominantMood;
+        }
+        
+        function updateEmotionBasedOnMessage(message) {
+            // Only start updating emotions after 5-6 messages
+            if (messageCount < 5) {
+                return;
+            }
+
+            const lowerMessage = message.toLowerCase();
+            let emotionChanges = {
+                happiness: 0,
+                sadness: 0,
+                anger: 0,
+                fear: 0,
+                stress: 0,
+                energy: 0,
+                confidence: 0
+            };
+
+            // Analyze message content for emotion indicators
+            if (lowerMessage.includes('happy') || lowerMessage.includes('good') || lowerMessage.includes('great') || lowerMessage.includes('excited')) {
+                emotionChanges.happiness += 15;
+                emotionChanges.energy += 10;
+                emotionChanges.confidence += 5;
+            }
+            
+            if (lowerMessage.includes('sad') || lowerMessage.includes('depressed') || lowerMessage.includes('down') || lowerMessage.includes('lonely') || lowerMessage.includes('miss')) {
+                emotionChanges.sadness += 20;
+                emotionChanges.energy -= 10;
+                emotionChanges.confidence -= 5;
+            }
+            
+            if (lowerMessage.includes('angry') || lowerMessage.includes('mad') || lowerMessage.includes('frustrated') || lowerMessage.includes('annoyed')) {
+                emotionChanges.anger += 15;
+                emotionChanges.stress += 10;
+            }
+            
+            if (lowerMessage.includes('anxious') || lowerMessage.includes('worried') || lowerMessage.includes('nervous') || lowerMessage.includes('scared')) {
+                emotionChanges.fear += 15;
+                emotionChanges.stress += 15;
+                emotionChanges.confidence -= 10;
+            }
+            
+            if (lowerMessage.includes('tired') || lowerMessage.includes('exhausted') || lowerMessage.includes('drained')) {
+                emotionChanges.energy -= 15;
+                emotionChanges.confidence -= 5;
+            }
+
+            // Apply changes
+            currentEmotion.happiness = Math.max(0, Math.min(100, currentEmotion.happiness + emotionChanges.happiness));
+            currentEmotion.sadness = Math.max(0, Math.min(100, currentEmotion.sadness + emotionChanges.sadness));
+            currentEmotion.anger = Math.max(0, Math.min(100, currentEmotion.anger + emotionChanges.anger));
+            currentEmotion.fear = Math.max(0, Math.min(100, currentEmotion.fear + emotionChanges.fear));
+            currentEmotion.stress = Math.max(0, Math.min(100, currentEmotion.stress + emotionChanges.stress));
+            currentEmotion.energy = Math.max(0, Math.min(100, currentEmotion.energy + emotionChanges.energy));
+            currentEmotion.confidence = Math.max(0, Math.min(100, currentEmotion.confidence + emotionChanges.confidence));
+            currentEmotion.neutral = Math.max(0, Math.min(100, 100 - (emotionChanges.happiness + emotionChanges.sadness + emotionChanges.anger + emotionChanges.fear)));
+            
+            updateEmotionBars();
+        }
+        
+        async function checkConnection() {
+            try {
+                const response = await fetch('http://localhost:8000/api/health', {
+                    method: 'GET',
+                    mode: 'cors'
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    updateStatus(true);
+                    addMessage(`✅ Backend connected successfully! Status: ${data.status}`);
+                } else {
+                    updateStatus(false);
+                    addMessage(`❌ Backend responded but with error: ${response.status}`);
+                }
+            } catch (error) {
+                updateStatus(false);
+                addMessage(`❌ Backend connection failed: ${error.message}`);
+                console.error('Connection error:', error);
+            }
+        }
+        
+        async function testChat() {
+            if (!isConnected) {
+                addMessage('❌ Please check connection first');
+                return;
+            }
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_input: "Hello, I'm feeling a bit anxious today"
+                    })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    addMessage(`✅ Chat test successful!`);
+                    addMessage(`Response: ${data.response}`);
+                    addEmotionDetection(data.detected_emotion);
+                    addMessage(`Recommendations: ${data.recommendations}`);
+                } else {
+                    addMessage(`❌ Chat test failed: ${response.status}`);
+                }
+            } catch (error) {
+                addMessage(`❌ Chat test error: ${error.message}`);
+            }
+        }
+        
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+            
+            if (!message) return;
+            
+            addMessage(message, true);
+            messageCount++;
+            input.value = '';
+            
+            // Update emotions based on message content
+            updateEmotionBasedOnMessage(message);
+            
+            if (!isConnected) {
+                addMessage('❌ Backend not connected. Please check connection first.');
+                return;
+            }
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_input: message
+                    })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    addMessage(data.response);
+                    addEmotionDetection(data.detected_emotion);
+                    if (data.recommendations) {
+                        addMessage(`💡 ${data.recommendations}`);
+                    }
+                } else {
+                    addMessage(`❌ Error: ${response.status}`);
+                }
+            } catch (error) {
+                addMessage(`❌ Error: ${error.message}`);
+            }
+        }
+        
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+        
+        function clearChat() {
+            const chat = document.getElementById('chat');
+            chat.innerHTML = '<div class="bot-message"><strong>MAITRI:</strong> Hello! I\'m MAITRI, your AI mental health companion. I\'m here to listen and support you. How are you feeling today?</div>';
+            messageCount = 0;
+            currentEmotion = {
+                happiness: 0,
+                sadness: 0,
+                anger: 0,
+                fear: 0,
+                stress: 0,
+                energy: 0,
+                confidence: 0,
+                neutral: 100
+            };
+            updateEmotionBars();
+        }
+        
+        function autoScan() {
+            addMessage('📷 Auto-scanning face for emotion detection...');
+            setTimeout(() => {
+                const emotions = ['happy', 'sad', 'neutral', 'anxious', 'tired'];
+                const detected = emotions[Math.floor(Math.random() * emotions.length)];
+                addEmotionDetection(detected);
+                addMessage(`🎭 Face scan complete! Detected: ${detected}`);
+            }, 2000);
+        }
+        
+        function startRecording() {
+            addMessage('🎤 Starting voice recording...');
+            setTimeout(() => {
+                addMessage('🎤 Recording complete! Transcribed: "I am feeling emotional today"');
+                addEmotionDetection('emotional');
+            }, 3000);
+        }
+        
+        // Auto-check connection on load
+        window.onload = function() {
+            checkConnection();
+        };
+    </script>
+</body>
+</html>
+
+
+

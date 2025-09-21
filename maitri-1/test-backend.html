@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Backend Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        button { padding: 10px 20px; margin: 10px; cursor: pointer; }
+        .success { color: green; }
+        .error { color: red; }
+        #result { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>Backend Connection Test</h1>
+    
+    <button onclick="testConnection()">Test Backend Connection</button>
+    <button onclick="testChat()">Test Chat</button>
+    <button onclick="testEmotion()">Test Emotion Detection</button>
+    
+    <div id="result"></div>
+
+    <script>
+        function log(message, isError = false) {
+            const resultDiv = document.getElementById('result');
+            const className = isError ? 'error' : 'success';
+            resultDiv.innerHTML += `<p class="${className}">${new Date().toLocaleTimeString()}: ${message}</p>`;
+        }
+
+        async function testConnection() {
+            log('Testing backend connection...');
+            try {
+                const response = await fetch('http://localhost:8000/api/health', {
+                    method: 'GET',
+                    mode: 'no-cors'
+                });
+                log(`✅ Backend connected (no-cors mode)`);
+            } catch (error) {
+                log(`❌ Backend connection failed: ${error.message}`, true);
+            }
+        }
+
+        async function testChat() {
+            log('Testing chat functionality...');
+            try {
+                const response = await fetch('http://localhost:8000/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_input: "Hello, I'm feeling sad today"
+                    }),
+                    mode: 'cors'
+                });
+                const data = await response.json();
+                log(`✅ Chat response: ${data.response}`);
+                log(`✅ Detected emotion: ${data.detected_emotion}`);
+                log(`✅ Recommendations: ${data.recommendations}`);
+            } catch (error) {
+                log(`❌ Chat test failed: ${error.message}`, true);
+            }
+        }
+
+        async function testEmotion() {
+            log('Testing emotion detection...');
+            try {
+                const response = await fetch('http://localhost:8000/api/emotion-detection', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        image_data: "test_image_data"
+                    }),
+                    mode: 'cors'
+                });
+                const data = await response.json();
+                log(`✅ Emotion detection: ${data.detected_emotion}`);
+            } catch (error) {
+                log(`❌ Emotion detection failed: ${error.message}`, true);
+            }
+        }
+    </script>
+</body>
+</html>
